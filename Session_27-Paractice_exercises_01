@@ -1,0 +1,88 @@
+PHAN TICH VA THIET KE GIAI PHAP
+He Thong Quan Ly Tai Khoan Vietcombank Digibank Pro Simulator
+Sinh vien: Nguyen Tan Du - N25DTCN011
+Mon hoc: IT205 - Lap trinh Python
+
+
+1. SO DO CAU TRUC KIEN TRUC VA PHAN CAP KE THUA
+
+1.1. So do phan cap ke thua
+
+                        BaseAccount  (Abstract Base Class)
+                       /            \
+              SavingsAccount      CreditAccount
+             /
+    HybridAccount  <-- (da ke thua: SavingsAccount + DigitalPremiumMixin)
+
+    DigitalPremiumMixin  (lop doc lap, khong ke thua BaseAccount)
+
+Ghi chu:
+- Mui ten the hien quan he ke thua (subclass <- superclass).
+- DigitalPremiumMixin dung rieng, khong nam trong cay ke thua chinh.
+- HybridAccount ke thua dong thoi SavingsAccount va DigitalPremiumMixin.
+
+1.2. Vai tro cua BaseAccount
+
+BaseAccount la lop truu tuong (Abstract Base Class), dong vai tro la "hop dong" bat buoc ma moi lop tai khoan con phai thuc thi. Cu the:
+
+- Dinh nghia thuoc tinh chung: bank_name (class attribute) va __balance (private instance attribute).
+- Khai bao cac phuong thuc truu tuong @abstractmethod deposit() va withdraw(), buoc tat ca lop con phai tu viet lai logic cu the cua minh.
+- Cung cap @property balance de kiem soat quyen doc so du tu ben ngoai, khong co setter truc tiep.
+- Cung cap @staticmethod validate_account_number() va @classmethod update_bank_name() dung chung toan he thong.
+- Dinh nghia toan tu __add__ va __lt__ de ho tro cong va so sanh so du giua cac tai khoan.
+
+Nho co BaseAccount, he thong dam bao rang bat ky loai tai khoan nao duoc them vao trong tuong lai deu phai co day du cac phuong thuc can thiet, tranh tinh trang bo sot logic.
+
+1.3. Cach HybridAccount to chuc da ke thua
+
+HybridAccount ke thua dong thoi tu SavingsAccount va DigitalPremiumMixin:
+
+    class HybridAccount(SavingsAccount, DigitalPremiumMixin):
+        pass
+
+Khi khoi tao, Python su dung thuat toan C3 Linearization de xac dinh thu tu tim kiem phuong thuc (MRO). Danh sach MRO cua HybridAccount la:
+
+    HybridAccount -> SavingsAccount -> BaseAccount -> DigitalPremiumMixin -> object
+
+Nho cau truc nay, HybridAccount tu dong thua huong:
+- Toan bo co che tinh lai suat tu SavingsAccount (apply_interest, deposit, withdraw co phi).
+- Tinh nang hoan tien cao cap tu DigitalPremiumMixin (cashback_reward).
+- Bo khung chuan tu BaseAccount (balance, validate, operator overloading).
+
+
+2. BAO CAO KY THUAT
+
+2.1. Python tim kiem phuong thuc trong HybridAccount qua MRO
+
+Khi goi mot phuong thuc tren doi tuong HybridAccount, Python khong tim kiem ngau nhien ma di theo dung thu tu trong danh sach MRO:
+
+    HybridAccount -> SavingsAccount -> BaseAccount -> DigitalPremiumMixin -> object
+
+Python kiem tra tung lop theo thu tu nay, dung lai o lop dau tien co dinh nghia phuong thuc can goi.
+
+Vi du thuc te:
+
+- Goi deposit() tren HybridAccount: Python kiem tra HybridAccount truoc (khong co), tiep den SavingsAccount (co dinh nghia deposit) -> su dung deposit cua SavingsAccount.
+- Goi cashback_reward() tren HybridAccount: Python kiem tra HybridAccount (khong co), SavingsAccount (khong co), BaseAccount (khong co), DigitalPremiumMixin (co dinh nghia cashback_reward) -> su dung cashback_reward cua DigitalPremiumMixin.
+- Goi __add__() tren HybridAccount: Tim thay tai BaseAccount -> su dung operator overloading cua BaseAccount.
+
+Khi co super() trong SavingsAccount.__init__(), Python tiep tuc di theo chui MRO, dam bao DigitalPremiumMixin.__init__() cung duoc goi neu can, tranh bo sot khoi tao.
+
+Uu diem cua MRO: Dam bao thu tu ro rang, khong nhap nho, tranh xung dot phuong thuc khi lop con ke thua tu nhieu nguon.
+
+2.2. Duck Typing giup tich hop hang tram cong thanh toan ma khong can sua code goc
+
+Duck Typing la nguyen tac: "Neu no di nhu vit va keu nhu vit, thi no la vit". Trong he thong nay, ham toan cuc process_payment() khong quan tam doi tuong payment_gateway la kieu lop nao, chi can no co phuong thuc execute_pay(account, amount) la duoc:
+
+    def process_payment(payment_gateway, account, amount):
+        payment_gateway.execute_pay(account, amount)
+
+Hien tai he thong co VNPayGateway va ViettelMoneyGateway. Trong tuong lai, neu muon tich hop MoMoGateway, ZaloPayGateway, hay PayPalGateway, ky su chi can:
+
+    1. Tao mot class moi.
+    2. Dinh nghia phuong thuc execute_pay(account, amount) trong class do.
+    3. Truyen doi tuong cua class do vao process_payment().
+
+Khong can cham vao code cua BaseAccount, SavingsAccount, CreditAccount, hay HybridAccount. Khong can them if-else de phan biet tung cong thanh toan.
+
+Day la su khac biet lon so voi cach tiep can truyen thong (kiem tra isinstance truoc khi goi). Voi Duck Typing, he thong mo rong theo chieu doc (them cong moi) ma khong anh huong chieu ngang (cac lop cu), tuan thu nguyen tac Open/Closed Principle trong thiet ke phan mem.
